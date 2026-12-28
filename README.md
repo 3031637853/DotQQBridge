@@ -4,7 +4,7 @@
 
 **让你的 Dot 也能在 QQ 里陪你聊天吧！(ฅ'ω'ฅ)**
 
-你好呀，我是 31！这个小项目把 QQ 官方机器人和 ChatGPT 的 Dot 连了起来。以后不用一直打开 ChatGPT，也可以在 QQ 里找自己的 Dot 聊天、交代事情、收消息，甚至发发可爱的表情包。
+这个小项目把 QQ 官方机器人和 ChatGPT 的 Dot 连了起来。以后不用一直打开 ChatGPT，也可以在 QQ 里找自己的 Dot 聊天、交代事情、收消息，甚至发发可爱的表情包。
 
 而且，QQ 里的还是原来那只 Dot，不需要再接一个独立的大模型 API。
 
@@ -39,52 +39,40 @@ Bridge 负责收发消息和维护队列，真正理解消息、生成回复、�
 
 ## 快速开始
 
-准备一个自己的 [QQ 官方机器人](https://q.qq.com/) 和 ChatGPT Dot。现在实际测试环境是 Linux / Python 3.12；Python 3.10+ 可用，Windows 用户可以使用 WSL 或 Linux。
+**只需要一个 ChatGPT Dot 和一个 QQ 官方机器人，其余的部署工作交给 Dot 就好啦。**
 
-**1. 安装依赖**
+先到 [QQ 开放平台](https://q.qq.com/) 创建自己的机器人，获取 AppID 和 AppSecret。
 
-```bash
-git clone https://github.com/3031637853/DotQQBridge.git
-cd DotQQBridge
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-```
+### 方式一：直接交给 Dot（最简单）
 
-**2. 填写机器人配置**
+1. 把 [项目 ZIP](https://github.com/3031637853/DotQQBridge/archive/refs/heads/main.zip) 发给你的 Dot，或者直接把本仓库链接发给它，让它自行下载。
+2. 在与 Dot 的私聊中提供机器人的 AppID 和 AppSecret，明确允许它用于配置。
+3. 告诉它：「帮我按项目说明部署 DotQQBridge，并接入 QQ。」
 
-```bash
-export DOTQQ_PRIVATE_DIR="${DOTQQ_PRIVATE_DIR:-$PWD/.private}"
-install -d -m 700 "$DOTQQ_PRIVATE_DIR"
-if [ ! -e "$DOTQQ_PRIVATE_DIR/credentials.json" ]; then
-    install -m 600 config/credentials.example.json "$DOTQQ_PRIVATE_DIR/credentials.json"
-fi
-chmod 600 "$DOTQQ_PRIVATE_DIR/credentials.json"
-```
+Dot 会负责准备环境、配置、启动监听和设置定时任务。根据它的提示在 QQ 上完成一次配对即可。
 
-创建 QQ 机器人后，把 AppID 和 AppSecret 分别填入 `.private/credentials.json` 的 `appId` 和 `clientSecret`。已经填好就跳过。老用户若使用外部目录（如 `$HOME/.local/share/dotqqbridge`），请在运行上述命令前将 `DOTQQ_PRIVATE_DIR` 指回原目录，沿用原有配对。
+### 方式二：先在本地填好配置（不想在聊天里直接发送密钥）
 
-也可以把项目交给 Dot，告诉它按 [项目规范](AGENTS.md) 和 [部署说明](docs/deployment.md) 安装。未经你明确允许，助手不得读取凭据文件，桥接程序在登录时会使用它。你主动提供两项明文时，助手可直接写入，不回显。聊天和上传的文件都可能留存密钥，含密钥的压缩包请勿公开。
+1. [下载项目 ZIP](https://github.com/3031637853/DotQQBridge/archive/refs/heads/main.zip) 并解压。
+2. 在项目根目录创建 `.private` 文件夹，把 `config/credentials.example.json` 复制进去，重命名为 `credentials.json`。
+3. 在该配置文件中填入自己的 AppID 与 AppSecret：
 
-**3. 配对并启动**
+   ```json
+   {
+       "appId": "你的 AppID",
+       "clientSecret": "你的 AppSecret"
+   }
+   ```
 
-```bash
-python src/pair.py
-python -u src/bridge.py listen
-```
+4. 把配置好的项目重新压缩，**私下发给自己的 Dot**，告诉它按项目说明完成安装和 QQ 配对。
 
-新机器人只需配对一次：按照工具提示在自己的 QQ 私聊中完成确认，配对成功后启动监听器。另开终端（使用相同私有目录）即可查看状态：
+这个方式不必让 Dot 在聊天里读取或回显密钥；桥接程序启动时自行读取配置。两种方式都会把凭据交给 Dot 的运行环境，配置好的 ZIP 不要公开上传。
 
-```bash
-python src/bridge.py status
-python src/bridge.py pending
-```
+### 然后呢？
 
-**4. 接入 Dot**
+根据 Dot 的提示，在自己的 QQ 私聊中完成配对。成功后，就可以在 QQ 上试着说一句「你好呀」啦！(≧▽≦)
 
-参考 [从零部署](docs/deployment.md) 和 [Dot 定时任务配置](docs/automation-prompt.md)，让自己的 Dot 使用 Bridge 的消息队列。
-
-到这里，就可以试着在 QQ 上说一句「你好呀」啦！(≧▽≦)
+如果想亲自安装，完整命令、环境说明、配对和迁移流程都在 [部署指南](docs/deployment.md)；Dot 的维护规则见 [AGENTS.md](AGENTS.md)，定时任务见 [55 接力提示词](docs/automation-prompt.md)。已有配置或配对可以沿用，不需要重新创建机器人。
 
 ## 项目结构
 

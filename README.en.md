@@ -4,7 +4,7 @@
 
 **Bring your own Dot into QQ! (ฅ'ω'ฅ)**
 
-Hi there, I'm 31! DotQQBridge connects an official QQ bot to your ChatGPT Dot, so you can chat, ask for help, get notifications, and share cute stickers without keeping ChatGPT open all day.
+DotQQBridge connects an official QQ bot to your ChatGPT Dot, so you can chat, ask for help, get notifications, and share cute stickers without keeping ChatGPT open all day.
 
 It's still the same Dot you know, not another model using a separate LLM API.
 
@@ -20,42 +20,40 @@ The bridge handles messages and queues; your Dot understands the conversation an
 
 ## Quick start
 
-You'll need your own [official QQ bot](https://q.qq.com/) and a ChatGPT Dot. Linux / Python 3.12 is the tested environment; Python 3.10+ is supported and Windows users can use WSL or Linux.
+**You only need a ChatGPT Dot and your own official QQ bot. Let your Dot handle the setup.**
 
-```bash
-git clone https://github.com/3031637853/DotQQBridge.git
-cd DotQQBridge
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
+Create your bot at the [QQ Open Platform](https://q.qq.com/) and obtain its AppID and AppSecret.
 
-export DOTQQ_PRIVATE_DIR="${DOTQQ_PRIVATE_DIR:-$PWD/.private}"
-install -d -m 700 "$DOTQQ_PRIVATE_DIR"
-if [ ! -e "$DOTQQ_PRIVATE_DIR/credentials.json" ]; then
-    install -m 600 config/credentials.example.json "$DOTQQ_PRIVATE_DIR/credentials.json"
-fi
-chmod 600 "$DOTQQ_PRIVATE_DIR/credentials.json"
-```
+### Option 1: Let your Dot set it up (easiest)
 
-If you already use an external directory such as `$HOME/.local/share/dotqqbridge`, set `DOTQQ_PRIVATE_DIR` to that directory before running the commands above to keep your pairing. For a new bot, enter its AppID and AppSecret as `appId` and `clientSecret` in `.private/credentials.json` unless already configured.
+1. Send your Dot the [project ZIP](https://github.com/3031637853/DotQQBridge/archive/refs/heads/main.zip), or send the repository link so it can download the project itself.
+2. In your private Dot chat, provide the bot's AppID and AppSecret and authorize their use for setup.
+3. Ask your Dot to deploy DotQQBridge and connect it to QQ following the project instructions.
 
-If you delegate setup to a Dot, [project instructions](AGENTS.md) require explicit permission before the assistant reads the file. The bridge uses it to authenticate. If you supply both values for setup, the assistant can write them directly without reading them back. Messages and uploaded archives may retain secrets. Keep configured archives private.
+Your Dot handles the environment, configuration, listener and scheduling task. Follow its instructions to complete the one-time QQ pairing.
 
-Pair your new bot once in your QQ direct chat and start the listener.
+### Option 2: Configure locally first (no plaintext credentials in chat)
 
-```bash
-python src/pair.py
-python -u src/bridge.py listen
-```
+1. [Download the ZIP](https://github.com/3031637853/DotQQBridge/archive/refs/heads/main.zip) and extract it.
+2. Create a `.private` folder in the project root, copy `config/credentials.example.json` into it, and rename the copy to `credentials.json`.
+3. Fill in your own bot credentials:
 
-Check its state in a second terminal using the same private directory:
+   ```json
+   {
+       "appId": "your AppID",
+       "clientSecret": "your AppSecret"
+   }
+   ```
 
-```bash
-python src/bridge.py status
-python src/bridge.py pending
-```
+4. Zip the configured project and send it **privately to your own Dot**, asking it to complete the setup and QQ pairing.
 
-Connect your Dot following the [deployment guide](docs/deployment.md) and [Dot task setup](docs/automation-prompt.md) (Chinese). Say hello in QQ and see your Dot reply! (｡･ω･｡)
+The bridge reads the configured file directly; the assistant does not need to open or echo the credentials. Both methods provide the credentials to your Dot's execution environment, so keep configured ZIP files private.
+
+### What's next?
+
+Complete pairing in your own QQ direct chat as prompted by your Dot. Then say hello! (｡･ω･｡)
+
+For manual installation, see the [deployment guide](docs/deployment.md), [project instructions](AGENTS.md), and [Dot task setup](docs/automation-prompt.md). Existing configuration and pairings can be reused.
 
 ## Learn more
 

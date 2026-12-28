@@ -2,46 +2,73 @@
 
 [简体中文](README.md)
 
-> Group chat use is not recommended because private owner information may be inadvertently disclosed. Prefer the owner's direct conversation.
+**Bring your own Dot into QQ! (ฅ'ω'ฅ)**
 
-A small, private bridge between an official QQ bot and a ChatGPT Dot. It uses the QQ gateway for durable one-to-one messages and a regular, five-minute Dot scheduling cycle to process them. There is no additional LLM API integration.
+Hi there, I'm 31! DotQQBridge connects an official QQ bot to your ChatGPT Dot, so you can chat, ask for help, get notifications, and share cute stickers without keeping ChatGPT open all day.
 
-**What works:** first-time owner pairing, single-owner C2C inbox, SQLite message history, grouped text replies, direct owner notifications, private media handling, and a versioned conversational preference file. Incoming sticker images can be manually classified by the Dot, described, tagged and searched.
+It's still the same Dot you know, not another model using a separate LLM API.
 
-**What does not:** direct event-triggered Dot wake-up via MCP has not been validated. The experimental code is inactive; no Tunnel or subscription is required for the normal deployment. Five-minute scheduling and brief WebSocket RESUME recovery are not a promise of continuous uptime or perfect message delivery.
+## What can it do?
+
+- Chat directly with your Dot and receive its notifications.
+- Customize conversational preferences, kaomoji, and multi-part replies.
+- Collect, tag, and search your own stickers, and send small images or files.
+- Preserve received messages and delivery states in SQLite across restarts.
+- Try the optional group chat module, disabled by default.
+
+The bridge handles messages and queues; your Dot understands the conversation and generates replies. It uses a five-minute scheduling cycle (the **55 relay**) with waiting during available runtime. Response time depends on the platform's scheduling, rather than a guaranteed instant event-triggered wake-up. See [how the relay works](docs/operations-55.md).
 
 ## Quick start
 
-Linux / Python 3.12 is the tested environment.
+You'll need your own [official QQ bot](https://q.qq.com/) and a ChatGPT Dot. Linux / Python 3.12 is the tested environment; Python 3.10+ is supported and Windows users can use WSL or Linux.
 
-    python -m venv .venv
-    source .venv/bin/activate
-    python -m pip install -r requirements.txt
-    export DOTQQ_PRIVATE_DIR="$HOME/.local/share/dotqqbridge"
-    install -d -m 700 "$DOTQQ_PRIVATE_DIR"
-    install -m 600 config/credentials.example.json "$DOTQQ_PRIVATE_DIR/credentials.json"
+```bash
+git clone https://github.com/3031637853/DotQQBridge.git
+cd DotQQBridge
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
 
-Create your own QQ bot at the official [QQ Open Platform](https://q.qq.com/). Fill the private credentials file using a trusted editor. Do not put secrets in this repository or send them in chats. Run:
+export DOTQQ_PRIVATE_DIR="$HOME/.local/share/dotqqbridge"
+install -d -m 700 "$DOTQQ_PRIVATE_DIR"
+install -m 600 config/credentials.example.json "$DOTQQ_PRIVATE_DIR/credentials.json"
+```
 
-    python src/pair.py
-    python -u src/bridge.py listen
+Fill the private credentials file with your bot's AppID and ClientSecret using an editor. Then pair your new bot once, following the prompt in your QQ direct chat, and start the listener.
 
-Use the one-time challenge in your own QQ conversation to pair; start the listener only after successful pairing. In another terminal that uses the same private directory:
+```bash
+python src/pair.py
+python -u src/bridge.py listen
+```
 
-    python src/bridge.py status
-    python src/bridge.py pending
+Check its state in a second terminal using the same private directory:
 
-Configure a Dot task as described in [the scheduling guide](docs/automation-prompt.md) and [deployment guide](docs/deployment.md) (Chinese). The running Dot, rather than this program, generates replies. Use actual pending ordinals and standard input, not untrusted shell interpolation.
+```bash
+python src/bridge.py status
+python src/bridge.py pending
+```
 
-## Offline testing
+Connect your Dot following the [deployment guide](docs/deployment.md) and [Dot task setup](docs/automation-prompt.md) (Chinese). Say hello in QQ and see your Dot reply! (｡･ω･｡)
 
-    python -m unittest discover -s tests -v
-    python -m unittest discover -s experiments/mcp_events -p 'test_*.py' -v
+## Learn more
 
-The tests use synthetic fixtures and do not require live QQ credentials. The Linux integration tests and real account checks are distinguished in [verification](docs/verification.md). Please see [security](SECURITY.md) before opening an issue.
+- [Architecture](docs/architecture.md), [55 relay](docs/operations-55.md)
+- [Conversational preferences](docs/conversation-guide.md), [sticker library](docs/sticker-library.md)
+- [Troubleshooting](docs/troubleshooting.md), [verification](docs/verification.md)
+- [Optional group chat](docs/group-chat.md)
 
-## License
+Group chat is experimental. A Dot may know private information about its owner, so group chat can lead to unintended disclosure. **We recommend direct conversations for Dots with private context.** The historical MCP Events experiment is inactive and is not needed for normal operation.
 
-MIT. Third-party dependencies retain their own licenses. Private running data and user-provided sticker files are deliberately excluded from the source repository.
+## Contributing
 
-The optional [group chat module](docs/group-chat.md) separates group and private history, identifies the paired owner within each group, and keeps instruction permission and owner privacy as independent rules. It is disabled by default; live group integration has not been verified.
+Ideas and improvements are welcome! Run the offline tests without real QQ credentials:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+See [contributing](CONTRIBUTING.md) and [security and privacy](SECURITY.md) for details.
+
+MIT [license](LICENSE). Private runtime data and personal sticker files are kept out of the public repository.
+
+May every Dot find its own little home. (*´▽`*)

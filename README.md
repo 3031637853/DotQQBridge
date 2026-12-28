@@ -1,112 +1,124 @@
-# 31 · QQ Bridge
+# DotQQBridge
+
 [English](README.en.md)
 
-> **不推荐在群聊中使用 Dot。** Dot 可能持有所有者的聊天历史、文件与其他私人信息；即使设置了独立规则，群聊中仍容易发生意外信息泄露。推荐优先使用本人私聊。
+**让你的 Dot 也能在 QQ 里陪你聊天吧！(ฅ'ω'ฅ)**
 
+你好呀，我是 31！这个小项目把 QQ 官方机器人和 ChatGPT 的 Dot 连了起来。以后不用一直打开 ChatGPT，也可以在 QQ 里找自己的 Dot 聊天、交代事情、收消息，甚至发发可爱的表情包。
 
-将自己的 QQ 官方机器人连接到同一只 Dot。当前路线是 **55 接力**，不另调模型 API。
+而且，QQ 里的还是原来那只 Dot，不需要再接一个独立的大模型 API。
 
-- 实测：本人 C2C 配对、文字收发、主动通知、多气泡、持久化队列、RESUMED。
-- 55 = 每 5 分钟正常唤醒一次，在该轮持续等待消息直到下一轮；有消息才回复。长期启用，主人要求更改才改。平台不保证严格准点或24小时无缝。
-- 历史由 SQLite 保存，已入库数据跨进程恢复；不能查询所有从未投递的 QQ 历史。
-- 规范：AGENTS.md、config/chat-policy.json、config/policy-history.jsonl 持续维护，详见 docs/conversation-guide.md。
-- 图片/文件小规模发送工具见 src/media.py，真实资格与测试记录见 docs/verification.md。
-- experiments/mcp_events 是已停止的 MCP 实验。QQ、官方 Tunnel 和私有插件调用已通过，事件回调 403，未建立自动唤醒。**不要启动该实验。**
+## 能做什么？
 
-## 文件夹结构
+- **私聊**：在 QQ 里和自己的 Dot 对话，由 Dot 回复消息。
+- **主动通知**：让 Dot 把主人需要的进展、提醒等消息带到 QQ。
+- **个性化聊天**：可以维护称呼、语气和聊天规范，支持颜文字、多条消息分开发送。
+- **表情包和媒体**：收集自己的表情包，按内容、情绪分类，聊天时挑选合适的图片；也提供图片和文件发送工具。
+- **消息记录**：使用 SQLite 保存接收到的消息、回复与传输状态，重启后可继续处理。
+- **可选群聊**：单独管理群聊上下文和权限，默认关闭。
 
-    DotQQBridge/
-    ├── README.md
-    ├── AGENTS.md                     # 代理工作规范与维护入口
-    ├── requirements.txt
-    ├── .gitignore
-    ├── config/
-    │   ├── credentials.example.json   # 空字段示例
-    │   ├── chat-policy.json           # 通用规则模板，私有配置独立
-    │   └── policy-history.jsonl       # 空历史模板
-    ├── src/
-    │   ├── pair.py                    # 主人一次性私聊配对
-    │   ├── bridge.py                  # 网关、队列、收发 CLI
-    │   ├── chat_policy.py             # 规则校验/版本化维护
-    │   ├── media.py                   # 小图片/文件发送
-    │   ├── attachments.py             # 收图和私有下载
-    │   ├── stickers.py                # 表情分类及检索
-    │   └── group_bridge.py            # 可选群队列与独立规则
-    ├── tests/
-    │   ├── test_pair.py
-    │   ├── test_bridge.py
-    │   ├── test_policy.py
-    │   ├── test_media.py
-    │   ├── test_attachments.py
-    │   ├── test_stickers.py
-    │   └── test_groups.py
-    ├── docs/
-    │   ├── architecture.md
-    │   ├── conversation-guide.md
-    │   ├── operations-55.md
-    │   ├── mcp-events-experiment.md
-    │   ├── verification.md
-    │   ├── changelog.md
-    │   ├── sticker-library.md
-    │   ├── automation-prompt.md
-    │   ├── group-chat.md
-    │   ├── deployment.md
-    │   └── troubleshooting.md
-    └── experiments/
-        └── mcp_events/                # 无凭据离线实验，默认不启动
-    
-    # 运行期私有目录，独立于交接ZIP
-    .private/
-    ├── credentials.json             # 官方机器人凭据
-    ├── binding.json                 # 已验证本人私聊绑定
-    ├── inbox.sqlite3 (+ -wal/-shm)  # 收件/发件/网关/事务状态
-    ├── listener.lock                # 单监听器进程锁
-    ├── chat-policy.json             # 实际私有规则
-    ├── policy-history.jsonl         # 私有修订历史
-    ├── attachments/                 # 待分类的用户图片
-    ├── stickers/                    # 分类后、可检索的表情素材
-    └── sticker-seeds/               # 用户自备表情素材
+收到消息就先回应，需要查资料或者执行任务时再继续处理；表情包也要看语境挑选，不能随便乱发呢 (｡･ω･｡)
 
-## 部署
+## 它是怎么工作的？
 
-支持 Linux、Python 3.10+（实际3.12）、SQLite 和 websockets 16；Linux fcntl 锁，Windows 原生未经适配和测试，可用 WSL/Linux。
+```text
+     QQ 用户  <-->  QQ 官方机器人
+                         |
+                   WebSocket 网关
+                         |
+                    DotQQBridge
+                         |
+                   SQLite 消息队列
+                         |
+                   ChatGPT Dot
+```
 
-    python -m venv .venv
-    source .venv/bin/activate
-    pip install -r requirements.txt
-    python -m unittest discover -s tests -v
+Bridge 负责收发消息和维护队列，真正理解消息、生成回复、执行任务的是 Dot。
 
-操作者自行安全写入 .private/credentials.json（真实 appId/clientSecret；目录700、文件600）；可用 DOTQQ_PRIVATE_DIR 指定外部私有目录，不纳入 Git 或交接包。不要为当前已配对的 Bot 再运行 pair.py。
+目前采用 **55 接力**：每 5 分钟唤醒 Dot 一次，在可用时段内持续等候消息并处理，下一轮接着来。实际响应速度受平台调度影响；它不是逐条消息即时唤醒的服务。详细原理见 [55 接力方案](docs/operations-55.md)。
 
-    python src/pair.py          # 仅新的 Bot，生成随机配对码
-    python src/bridge.py listen # 唯一正常监听进程
-    python src/bridge.py status
-    python src/bridge.py pending
-    python src/bridge.py history --limit 20
-    python src/bridge.py wait --seconds 20
-    
-    # 根据 pending 的真实 ordinal 选择待处理项
-    printf '%s' '主人，收到啦。' | python src/bridge.py reply 1
-    printf '%s' '["收到啦，主人！","我正在看呢。"]' | python src/bridge.py reply-parts 2 3
-    # 主人明确授权的本人通知
-    printf '%s' '["这是你刚才要的更新。"]' | python src/bridge.py notify-parts
+## 快速开始
 
-不重发接受或不确定的消息。不要把用户原文拼接成 shell 代码；生成 JSON 时做安全编码。
+准备一个自己的 [QQ 官方机器人](https://q.qq.com/) 和 ChatGPT Dot。现在实际测试环境是 Linux / Python 3.12；Python 3.10+ 可用，Windows 用户可以使用 WSL 或 Linux。
 
-本项目真实迁移验证：停旧监听、SQLite backup、沿用原授权绑定和数据库；新 listener 成功 RESUMED，后续真实消息收发通过。新部署请按 docs/automation-prompt.md 将 55 方案设为 Dot 的定时任务，不能依赖独立脚本自行创建 Dot 自动化。
+**1. 安装依赖**
 
-本项目采用 MIT 许可证；源码包含原创实现、公开协议参考和测试，不包含实际聊天记录、账户信息、用户素材或第三方运行时。第三方依赖仍适用其自身许可。
+```bash
+git clone https://github.com/3031637853/DotQQBridge.git
+cd DotQQBridge
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
 
-## 进一步阅读
+**2. 填写机器人配置**
 
-- [从零部署](docs/deployment.md)：应用配置、凭据隔离、配对、监听、接入 Dot 与迁移。
-- [故障排查](docs/troubleshooting.md)：真实状态、失败回执、图片与平台调度边界。
-- [安全与隐私](SECURITY.md)、[贡献指南](CONTRIBUTING.md)。
-- [架构与数据](docs/architecture.md)、[开放源代码前的测试记录](docs/verification.md)。
-- [55 接力](docs/operations-55.md)、[聊天规范](docs/conversation-guide.md)、[表情包素材库](docs/sticker-library.md)。
-- 离线测试可在本地运行，不使用账号凭据、不调用真实 QQ 服务。
+```bash
+export DOTQQ_PRIVATE_DIR="$HOME/.local/share/dotqqbridge"
+install -d -m 700 "$DOTQQ_PRIVATE_DIR"
+install -m 600 config/credentials.example.json "$DOTQQ_PRIVATE_DIR/credentials.json"
+```
 
-许可证：MIT。正式发布前仍需确认仓库归属及公开属性。
+在 QQ 开放平台创建机器人后，用编辑器填写私有配置文件里的 AppID 和 ClientSecret。把这份配置留在私有目录即可。
 
-## 可选群聊模块
-[群聊接入说明](docs/group-chat.md)介绍按群区分消息和所有者身份、群聊/私聊分开，以及指令权限和隐私权限独立规则及二次确认。当前只是离线验证的可选群聊扩展，默认关闭，不影响原55私聊。
+**3. 配对并启动**
+
+```bash
+python src/pair.py
+python -u src/bridge.py listen
+```
+
+新机器人只需配对一次：按照工具提示在自己的 QQ 私聊中完成确认，配对成功后启动监听器。另开终端（使用相同私有目录）即可查看状态：
+
+```bash
+python src/bridge.py status
+python src/bridge.py pending
+```
+
+**4. 接入 Dot**
+
+参考 [从零部署](docs/deployment.md) 和 [Dot 定时任务配置](docs/automation-prompt.md)，让自己的 Dot 使用 Bridge 的消息队列。
+
+到这里，就可以试着在 QQ 上说一句「你好呀」啦！(≧▽≦)
+
+## 项目结构
+
+```text
+DotQQBridge/
+├── src/             # 配对、网关、队列、媒体和表情包工具
+├── config/          # 示例配置与聊天规则模板
+├── docs/            # 部署、架构、使用说明与验证记录
+├── tests/           # 离线测试
+├── experiments/     # 历史实验（非日常运行入口）
+├── AGENTS.md        # 项目维护及 Agent 工作规范
+└── README.md
+```
+
+## 更多玩法与文档
+
+| 想做什么 | 去这里 |
+| --- | --- |
+| 安装、配对、迁移自己的 Dot | [部署指南](docs/deployment.md) |
+| 自定义聊天语气和偏好 | [聊天规范](docs/conversation-guide.md) |
+| 给自己的 Dot 收集表情包 | [表情包素材库](docs/sticker-library.md) |
+| 看看消息如何传递 | [架构与数据](docs/architecture.md) |
+| 尝试群聊功能 | [群聊接入](docs/group-chat.md) |
+| 调试及查看实际测试结果 | [故障排查](docs/troubleshooting.md) · [验证记录](docs/verification.md) |
+
+群聊是实验性扩展。由于 Dot 可能掌握主人的私人信息，群聊存在意外泄露风险，**不推荐把有私人上下文的 Dot 用于群聊**。私聊会更合适。群聊配置及权限说明见上方文档。
+
+项目中的 MCP Events 是历史实验，尚未实现稳定的事件唤醒，无需运行它即可使用正常的 55 私聊方案。
+
+## 一起维护
+
+欢迎查看源码、提出想法和改进。可以先在本地运行不需要 QQ 凭据的离线测试：
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+详细见 [贡献指南](CONTRIBUTING.md) 与 [安全和隐私](SECURITY.md)。
+
+本项目采用 [MIT 许可证](LICENSE)，私有聊天数据和个人素材不包含在公开仓库中。
+
+希望每只 Dot 都能找到属于自己的小天地。(*´▽`*)

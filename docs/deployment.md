@@ -11,15 +11,22 @@
     python -m venv .venv
     source .venv/bin/activate
     python -m pip install -r requirements.txt
-    export DOTQQ_PRIVATE_DIR="$HOME/.local/share/dotqqbridge"
+    export DOTQQ_PRIVATE_DIR="${DOTQQ_PRIVATE_DIR:-$PWD/.private}"
     install -d -m 700 "$DOTQQ_PRIVATE_DIR"
-    install -m 600 config/credentials.example.json "$DOTQQ_PRIVATE_DIR/credentials.json"
+    if [ ! -e "$DOTQQ_PRIVATE_DIR/credentials.json" ]; then
+        install -m 600 config/credentials.example.json "$DOTQQ_PRIVATE_DIR/credentials.json"
+    fi
+    chmod 600 "$DOTQQ_PRIVATE_DIR/credentials.json"
 
-使用本地可信编辑器把真实 AppID 和 AppSecret 填入该 JSON 文件，**不要在聊天、命令参数、提交记录、截图或日志中暴露凭据**。示例：
+如使用已有外部目录（例如 `$HOME/.local/share/dotqqbridge`），先将 `DOTQQ_PRIVATE_DIR` 设为该目录，再执行上面的命令。所有终端和自动化进程都要使用同一目录。
+
+可以在本地先把 `config/credentials.example.json` 复制到项目根目录下的 `.private/credentials.json`，用可信编辑器填写两项。若已配置，直接保留原文件。
 
     {"appId":"<自己的 AppID>","clientSecret":"<自己的 AppSecret>"}
 
-此目录不要放在 Git 仓库中。以下所有命令应使用同一私有目录；自动化新进程也需要显式设置环境变量。
+委托 Dot 安装时，给它仓库地址或项目压缩包，请它遵守 [项目规范](../AGENTS.md)。如已在本地填写，新建的安装包须包含 `.private/credentials.json`，不要捎带数据库、绑定记录等运行数据。助手默认不得查看凭据文件，桥接程序会在配对和登录时自行读取。若你主动提供两项明文用于配置，助手可直接写入，无需回读。
+
+这是助手的行为约定。上传配置和直接发消息都会把密钥交给接收环境。不要公开含密钥的压缩包，也不要把凭据写入版本库、命令参数、截图或日志。
 
 ## 2. 一次性配对
 

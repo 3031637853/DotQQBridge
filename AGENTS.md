@@ -2,6 +2,12 @@
 
 先读 README、docs/conversation-guide.md、docs/operations-55.md 和 docs/sticker-library.md，执行 python src/chat_policy.py show 读取私有聊天规范。
 
+## 机器人凭据
+
+- 除非项目所有者明确允许本次读取，助手不得查看 `.private/credentials.json` 的内容。指定了 `DOTQQ_PRIVATE_DIR` 时，同一规则适用于该目录的 `credentials.json`。收到项目压缩包、获准安装或写入都不代表获准读取。搜索、预览、解压检查、调试和工具输出也须排除该文件内容。可检查路径、存在性和权限。
+- 所有者为配置自己的机器人直接提供 AppID 和 AppSecret（ClientSecret）两项明文时，直接将两项分别写入 `appId` 和 `clientSecret`，无需再次确认，也不要先读或回读。使用不会在命令行、历史或输出中暴露明文的写入方式，目录权限 700、文件权限 600。缺少任何一项时保留原文件，不用空值或模板覆盖。不得回显、记录或提交凭据。
+- 正常配对和登录时，桥接程序可以自行读取凭据进行 QQ 鉴权。助手通过配对结果和连接状态验证运行情况，不借程序输出查看凭据。
+
 ## 当前决定
 - 55方案：每5分钟正常唤醒，持续等待到下一轮；不设置截止，直到主人明确更改。
 - MCP Events 实验停止。不能因为找到新资料或看到旧源码擅自重新启动 Tunnel 或订阅。

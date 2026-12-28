@@ -29,12 +29,19 @@ python -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 
-export DOTQQ_PRIVATE_DIR="$HOME/.local/share/dotqqbridge"
+export DOTQQ_PRIVATE_DIR="${DOTQQ_PRIVATE_DIR:-$PWD/.private}"
 install -d -m 700 "$DOTQQ_PRIVATE_DIR"
-install -m 600 config/credentials.example.json "$DOTQQ_PRIVATE_DIR/credentials.json"
+if [ ! -e "$DOTQQ_PRIVATE_DIR/credentials.json" ]; then
+    install -m 600 config/credentials.example.json "$DOTQQ_PRIVATE_DIR/credentials.json"
+fi
+chmod 600 "$DOTQQ_PRIVATE_DIR/credentials.json"
 ```
 
-Fill the private credentials file with your bot's AppID and ClientSecret using an editor. Then pair your new bot once, following the prompt in your QQ direct chat, and start the listener.
+If you already use an external directory such as `$HOME/.local/share/dotqqbridge`, set `DOTQQ_PRIVATE_DIR` to that directory before running the commands above to keep your pairing. For a new bot, enter its AppID and AppSecret as `appId` and `clientSecret` in `.private/credentials.json` unless already configured.
+
+If you delegate setup to a Dot, [project instructions](AGENTS.md) require explicit permission before the assistant reads the file. The bridge uses it to authenticate. If you supply both values for setup, the assistant can write them directly without reading them back. Messages and uploaded archives may retain secrets. Keep configured archives private.
+
+Pair your new bot once in your QQ direct chat and start the listener.
 
 ```bash
 python src/pair.py

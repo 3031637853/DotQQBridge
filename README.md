@@ -54,12 +54,17 @@ python -m pip install -r requirements.txt
 **2. 填写机器人配置**
 
 ```bash
-export DOTQQ_PRIVATE_DIR="$HOME/.local/share/dotqqbridge"
+export DOTQQ_PRIVATE_DIR="${DOTQQ_PRIVATE_DIR:-$PWD/.private}"
 install -d -m 700 "$DOTQQ_PRIVATE_DIR"
-install -m 600 config/credentials.example.json "$DOTQQ_PRIVATE_DIR/credentials.json"
+if [ ! -e "$DOTQQ_PRIVATE_DIR/credentials.json" ]; then
+    install -m 600 config/credentials.example.json "$DOTQQ_PRIVATE_DIR/credentials.json"
+fi
+chmod 600 "$DOTQQ_PRIVATE_DIR/credentials.json"
 ```
 
-在 QQ 开放平台创建机器人后，用编辑器填写私有配置文件里的 AppID 和 ClientSecret。把这份配置留在私有目录即可。
+创建 QQ 机器人后，把 AppID 和 AppSecret 分别填入 `.private/credentials.json` 的 `appId` 和 `clientSecret`。已经填好就跳过。老用户若使用外部目录（如 `$HOME/.local/share/dotqqbridge`），请在运行上述命令前将 `DOTQQ_PRIVATE_DIR` 指回原目录，沿用原有配对。
+
+也可以把项目交给 Dot，告诉它按 [项目规范](AGENTS.md) 和 [部署说明](docs/deployment.md) 安装。未经你明确允许，助手不得读取凭据文件，桥接程序在登录时会使用它。你主动提供两项明文时，助手可直接写入，不回显。聊天和上传的文件都可能留存密钥，含密钥的压缩包请勿公开。
 
 **3. 配对并启动**
 

@@ -64,16 +64,6 @@ For manual installation, see the [deployment guide](docs/deployment.md), [projec
 
 Group chat is experimental. A Dot may know private information about its owner, so group chat can lead to unintended disclosure. **We recommend direct conversations for Dots with private context.** The historical MCP Events experiment is inactive and is not needed for normal operation.
 
-## Contributing
+## License
 
-Ideas and improvements are welcome! Run the offline tests without real QQ credentials:
-
-```bash
-python -m unittest discover -s tests -v
-```
-
-See [contributing](CONTRIBUTING.md) and [security and privacy](SECURITY.md) for details.
-
-MIT [license](LICENSE). Private runtime data and personal sticker files are kept out of the public repository.
-
-May every Dot find its own little home. (*´▽`*)
+The project is open source under the [MIT License](LICENSE).

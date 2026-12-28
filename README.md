@@ -102,16 +102,6 @@ DotQQBridge/
 
 项目中的 MCP Events 是历史实验，尚未实现稳定的事件唤醒，无需运行它即可使用正常的 55 私聊方案。
 
-## 一起维护
+## 开源协议
 
-欢迎查看源码、提出想法和改进。可以先在本地运行不需要 QQ 凭据的离线测试：
-
-```bash
-python -m unittest discover -s tests -v
-```
-
-详细见 [贡献指南](CONTRIBUTING.md) 与 [安全和隐私](SECURITY.md)。
-
-本项目采用 [MIT 许可证](LICENSE)，私有聊天数据和个人素材不包含在公开仓库中。
-
-希望每只 Dot 都能找到属于自己的小天地。(*´▽`*)
+项目代码采用 [MIT 协议](LICENSE) 开源。

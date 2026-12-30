@@ -59,7 +59,7 @@ For manual installation, see the [deployment guide](docs/deployment.md), [projec
 
 A Dot's cloud computer can lose its working directory or be reset; no fixed cleanup interval has been confirmed. The source can be downloaded again, but local-only pairing records, conversation preferences, queues, and stickers may be lost. Ask your Dot to keep the necessary recovery data in private, durable storage after pairing and whenever settings or stickers change. Keep bot secrets separately protected and never commit them to a public repository.
 
-After a reset, restore the source and the same bot's configuration, then verify a trusted pairing backup. If the backup is missing, pair again. See [backup and recovery](docs/deployment.md#5-停止备份和迁移).
+After a reset, restore the source and the same bot's configuration, then verify a trusted pairing backup. If the backup is missing, pair again. See [recovery without pairing again](docs/cloud-recovery.md).
 
 ## Learn more
 

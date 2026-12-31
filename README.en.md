@@ -55,6 +55,10 @@ Complete pairing in your own QQ direct chat as prompted by your Dot. Then say he
 
 For manual installation, see the [deployment guide](docs/deployment.md), [project instructions](AGENTS.md), and [Dot task setup](docs/automation-prompt.md). Existing configuration and pairings can be reused.
 
+### Keep the QQ listener healthy
+
+The cloud computer may pause between scheduled checks, interrupting the QQ listener while the database still reports its last ready state. Have your Dot verify the actual listener process on every check. If it has stopped, restart the single listener normally and verify the new handshake before reading the queue. Other scheduled monitoring tasks can share the same check. See the [55 handoff plan](docs/operations-55.md).
+
 ### A little backup for your Dot (｡･ω･｡)
 
 A Dot's cloud computer can lose its working directory or be reset; no fixed cleanup interval has been confirmed. The source can be downloaded again, but local-only pairing records, conversation preferences, queues, and stickers may be lost. Ask your Dot to keep the necessary recovery data in private, durable storage after pairing and whenever settings or stickers change. Keep bot secrets separately protected and never commit them to a public repository.

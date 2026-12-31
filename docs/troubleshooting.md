@@ -5,8 +5,8 @@
 |Python 导入 websockets 失败|python -V、当前虚拟环境|安装 requirements.txt，确认解释器与任务一致|
 |鉴权失败|当前私有目录、应用配置和开放平台状态|在可信位置检查凭据是否正确，必要时轮换；不要打印密钥|
 |pair.py 提示已有绑定|原绑定是否成功或存在 reserved|不自动重配；核查真实本人私聊、备份后再决定|
-|listener_running=false|进程已退出或环境回收|按正常命令会话启动，确认 ready|
-|已 ready 但待收为0|发送者、机器人身份、C2C 权限|仅绑定本人私聊会进入队列；检查是否发给正确机器人|
+|listener_running=false（即使缓存 ready）|进程已退出或环境暂停/回收|正常启动唯一 listener，确认新的 READY/RESUMED 与 listener_running=true，再查 pending|
+|已 ready 但待收为0|真实 listener_running、握手、发送者、机器人身份、C2C 权限|先排除缓存状态及监听断开，再核对是否发给正确机器人|
 |RESUMED 失败或 possible_gap|连接状态和上次握手|承认可能漏收；从当前时间恢复，不能承诺补齐从未投递的消息|
 |QQ 接受回执但客户端没显示|用户手机/QQ实际界面|接受不是已读；核查而非直接重发|
 |reserved/uncertain|上一发送可能中断或服务端已接受|停止自动重试；由操作者核查，必要时明确决定另发|

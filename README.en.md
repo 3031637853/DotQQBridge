@@ -72,7 +72,7 @@ After a reset, restore the source and the same bot's configuration, then verify 
 - [Troubleshooting](docs/troubleshooting.md), [verification](docs/verification.md)
 - [Optional group chat](docs/group-chat.md)
 
-Group chat is experimental. A Dot may know private information about its owner, so group chat can lead to unintended disclosure. **We recommend direct conversations for Dots with private context.** The historical MCP Events experiment is inactive and is not needed for normal operation.
+Group chat isn’t generally recommended, mainly because private information can slip out more easily. If that isn’t a concern for you, group chat is still an option! QwQ. See the setup guide above. The historical MCP Events experiment is inactive and is not needed for normal operation.
 
 ## License
 

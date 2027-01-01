@@ -36,7 +36,7 @@
        python -u src/hold_client.py watch --private-dir "$DOTQQ_PRIVATE_DIR"
        python src/hold_client.py status --private-dir "$DOTQQ_PRIVATE_DIR"
 
-   每五分钟 [55](operations-55.md) 核验真实锁/PID/近期有效流，以及 Site 独立 lease、QQ 握手/ACK/connected；有真实待答先回，再检查。云电脑暂停、平台回收仍可能中断。不能把普通事件合成回调状态等同于 QQ 已连，不能绕过平台频率或生命周期（本次实际任务配置最大12次/小时，别的账户实查）。
+   按当前账户允许的最短合规周期由 [55](operations-55.md) 核验真实锁/PID/近期有效流，以及 Site 独立 lease、QQ 握手/ACK/connected；有真实待答先回，再检查。云电脑暂停、平台回收仍可能中断。不能把普通事件合成回调状态等同于 QQ 已连，不能绕过平台频率或生命周期（本次实际任务配置最大12次/小时，别的账户实查）。
 
 ## 正式迁移：先停旧网关，再核对真实 ID
 

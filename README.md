@@ -106,11 +106,12 @@ DotQQBridge/
 | 给自己的 Dot 收集表情包 | [表情包素材库](docs/sticker-library.md) |
 | 看看消息如何传递 | [架构与数据](docs/architecture.md) |
 | 尝试群聊功能 | [群聊接入](docs/group-chat.md) |
+| 试试不用自备服务器的事件唤醒 | [Sites · MCP Events 实测与部署](docs/sites-mcp-events.md) |
 | 调试及查看实际测试结果 | [故障排查](docs/troubleshooting.md) · [验证记录](docs/verification.md) |
 
 不推荐群聊，主要是容易泄露隐私啥的，不在意的话其实是可行的QwQ。具体配置见上方文档。
 
-项目中的 MCP Events 是历史实验，尚未实现稳定的事件唤醒，无需运行它即可使用正常的 55 私聊方案。
+新的官方 Sites 托管路线已经实测让同一只 Dot 被合成事件唤醒！(ฅ'ω'ฅ) 真实 QQ 回调及连续消息仍在验证，现阶段正常使用 55 私聊即可。想尝试的话，让自己的 Dot 从上方的 Sites 部署指南开始。
 
 ## 开源协议
 

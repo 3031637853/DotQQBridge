@@ -72,7 +72,7 @@ After a reset, restore the source and the same bot's configuration, then verify 
 - [Troubleshooting](docs/troubleshooting.md), [verification](docs/verification.md)
 - [Optional group chat](docs/group-chat.md)
 
-Group chat isn’t generally recommended, mainly because private information can slip out more easily. If that isn’t a concern for you, group chat is still an option! QwQ. See the setup guide above. The historical MCP Events experiment is inactive and is not needed for normal operation.
+Group chat isn’t generally recommended, mainly because private information can slip out more easily. If that isn’t a concern for you, group chat is still an option! QwQ. See the setup guide above. The historical Tunnel experiment is inactive. A separate official Sites-hosted MCP Events probe successfully woke the target Dot in a live synthetic test. Real QQ webhook integration and consecutive messages still need validation; the normal 55 relay remains available. See the [Sites deployment and evidence guide](docs/sites-mcp-events.md).
 
 ## License
 

@@ -1,4 +1,6 @@
-# MCP Events 实验（已经停止）
+# 旧 Tunnel MCP Events 实验（已经停止）
+
+**后续进展：** 已在另一路线的官方 Sites 托管环境完成合成事件实际唤醒。请使用 [Sites MCP Events 实测与部署指南](sites-mcp-events.md)，本页仅保留旧 Tunnel 历史，不代表新路线不可行。
 
 目的：QQ 新消息真正唤醒同一只 Dot。QQ→本机队列→签名HTTPS事件回调→Dot；Dot→Secure MCP Tunnel→本机MCP读取/回复。
 

@@ -1,0 +1,7 @@
+dist/
+.env
+.env.*
+*.sqlite*
+node_modules/
+
+*.zip

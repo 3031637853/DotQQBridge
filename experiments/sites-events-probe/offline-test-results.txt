@@ -1,0 +1,17 @@
+✔ default deployed worker is fail-closed; discover/events/status trace, no network (33.707014ms)
+✔ signed verify, persistent subscription reload, private manual ping, dedup, separate observed (16.454531ms)
+✔ bad challenge, 403, redirect, invalid callback and unconfigured key fail without active sub (11.281961ms)
+✔ principal and Origin isolation, cannot inject payload (4.961396ms)
+✔ expiry, explicit owner stop, 410 no retry, stale verify invalidated (12.684291ms)
+✔ malformed subscribe/unsubscribe log only fixed categories no raw fields (23.919937ms)
+✔ MCP 2.0 request metadata is accepted without logging or affecting authorization (4.528099ms)
+✔ fixed public-domain categories do not expose hostname or allow outbound (10.135688ms)
+✔ native public transport confines signed post to official namespace, blocks nonpublic DNS and redirects (4.484879ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 278.935998

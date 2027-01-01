@@ -72,7 +72,7 @@ Dot 会负责确认当前账户可用能力、按正式安装指南完成私有 
 
 根据 Dot 的提示，在自己的 QQ 私聊中完成配对。成功后，就可以在 QQ 上试着说一句「你好呀」啦！(≧▽≦)
 
-**请先让 Dot 按 [安装任务单（给 Dot）](docs/dot-install-runbook.md) 与 [完整安装指南](docs/dot-install-guide.md) 自己执行。** 它包含 QQ 后台操作、两种授权方式、Site/插件配置、实际测试及迁移。原本地模式命令见 [部署指南](docs/deployment.md)，维护规则见 [AGENTS.md](AGENTS.md)，55 检查见 [定时任务提示词](docs/automation-prompt.md)。可信的已有绑定与同一机器人应优先沿用。
+**请先让 Dot 按 [安装任务单（给 Dot）](docs/dot-install-runbook.md) 与 [完整安装指南](docs/dot-install-guide.md) 自己执行。** 它包含 QQ 后台操作、两种授权方式、Site/插件配置、实际测试及迁移。原本地模式命令见 [部署指南](docs/deployment.md)，维护规则见 [AGENTS.md](AGENTS.md)，55 检查见 [定时任务提示词](docs/automation-prompt.md)。可信的已有绑定与同一机器人应优先沿用。 如果安装时提示 MCP Events 尚未确认访问权限，让 Dot 主动向你申请此次事件订阅授权，完成平台要求的确认后自行继续安装；未确认不等于你拒绝了。
 
 ### 让 QQ 监听保持健康
 

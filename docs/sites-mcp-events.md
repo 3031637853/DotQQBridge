@@ -30,7 +30,7 @@
 | RELAY_HMAC_KEY | 本站独立随机32B标准Base64持有流共享 key，native secret，与本地 relay_key_b64 对应 |
 | HOLD_ALLOWED、HOLD_DIRECT_REPLY | 只有获准使用该正式功能才设 yes；仍须从 paused 安全迁移至 direct，不靠配置绕开锁 |
 
-4. 连接自己 Site 的原生 MCP 插件，核对 qq_inbox、qq_reply、qq_history、hold_status、qq_mode_status、mode_set、qq_reconcile_export/apply 都确实可用（参数以本版发现的 schema 为准），正式事件 qq.sites.inbox。原生平台完成正常签名挑战与活动订阅，任务指令见 [automation-prompt](automation-prompt.md)；不要自己伪造 callback、whsec、event id。默认模式 paused，先核对账本后通过实际授权的 mode_set 到 direct。
+4. 连接自己 Site 的原生 MCP 插件，核对 qq_inbox、qq_reply、qq_history、hold_status、qq_mode_status、mode_set、qq_reconcile_export/apply 都确实可用（参数以本版发现的 schema 为准），正式事件 qq.sites.inbox。原生平台完成正常签名挑战与活动订阅，任务指令见 [automation-prompt](automation-prompt.md)；不要自己伪造 callback、whsec、event id。 若出现 MCP Events 未确认访问权限，按 [安装任务单](dot-install-runbook.md#mcp-events-未确认访问权限先请主人授权别直接放弃) 主动向本人请求当前事件订阅授权，完成必要原生审批后再发现 schema、核验订阅并实测；缺少用户确认不能作为默认放弃的理由。默认模式 paused，先核对账本后通过实际授权的 mode_set 到 direct。
 5. 在自己云电脑获准的私有目录 relay-config.json 配置 site_base、站点原生 service token、relay_key_b64，固定看护页面同时打开供本人核验；使用正式配套客户端，因为旧 /hold 签名已升级，不能混用旧客户端或为此放松校验。客户端持有720秒有限请求、消费 NDJSON，约25秒无有效进展/断流正常退避；配置拒绝先修正。真正控制连接的是流和 Site 的独立唯一 lease，不是网页加载或缓存 ready。
 
        python -u src/hold_client.py watch --private-dir "$DOTQQ_PRIVATE_DIR"

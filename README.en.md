@@ -57,7 +57,7 @@ The bridge reads the configured file directly; the assistant does not need to op
 
 Complete pairing in your own QQ direct chat as prompted by your Dot. Then say hello! (｡･ω･｡)
 
-For installation, your Dot should execute the [installer runbook](docs/dot-install-runbook.md) and [step-by-step guide](docs/dot-install-guide.md), asking for specific owner approvals when necessary, not handing the entire deployment back to you. For the local fallback, see the [deployment guide](docs/deployment.md), [project instructions](AGENTS.md), and [Dot task setup](docs/automation-prompt.md). Existing configuration and pairings can be reused.
+For installation, your Dot should execute the [installer runbook](docs/dot-install-runbook.md) and [step-by-step guide](docs/dot-install-guide.md), asking for specific owner approvals when necessary, not handing the entire deployment back to you. For the local fallback, see the [deployment guide](docs/deployment.md), [project instructions](AGENTS.md), and [Dot task setup](docs/automation-prompt.md). Existing configuration and pairings can be reused. If MCP Events access is not yet confirmed, your Dot should actively request the specific subscription approval, complete any required native confirmation, then resume installation and testing. Pending approval is not a refusal or proof of ineligibility.
 
 ### Keep the QQ listener healthy
 

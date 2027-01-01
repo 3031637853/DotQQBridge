@@ -1,33 +1,45 @@
-# 55 接力方案
+# 55 接力方案（Sites 直连 + 本地后备）
 
-1. QQ WebSocket listener 唯一进程，正常持久化收件；Dot 定时任务每300秒唤醒。
-2. 每次定时检查先验证 bridge.py status 的真实 listener_running；缓存 ready 不能代替进程锁与握手。若进程已退出，恢复唯一 listener，等待新的 READY/RESUMED，再确认进程存活并读取 pending。未恢复则如实记录。
-3. pending 读取真实消息；wait --seconds 20 等待（内部每0.25秒查 SQLite，最多120秒可配）。有消息就尽快生成答复、按 ordinal 安全真实回复。
-4. 回复后再次验证监听，继续短等待至下一计划轮次，离开时再次检查；空队列不通知。其他到期监控同时检查监听，合并同轮检查；主人直接消息优先，不重叠创建多个 listener。
-5. 主人最新要求长期55，无截止，直到主人更改。不设自动结束；失败连续出现时告知一次。
-6. 用户若停止，暂停定时唤醒、让 listener 正常退出；除非明确要求不删历史。
+## 新版默认：事件触发，55 照看连接与漏答
 
-## 修改原因与实例
+owner-only Sites v6 已实际验证本人私聊，v7 在此基础上完成加固及真实恢复连接。**用户确认的“双重监听”指实时事件任务 + 每5分钟55后备同时查同一 Site 持久队列，不是让本地与 Site 各开一条 QQ WebSocket。** 两条任务即使同时看到同一条消息，程序也按真实 QQ message ID 的原子回复账本争抢：仅一个发送预留可以成功；另一路若看到已处理、预留、重复或未知结果立即停止该条，不再次回复、不重复执行用户任务。禁止以 timestamp 或相同正文去重。QQ WebSocket 由私有 Site 在正常、有效的有限 HTTP streaming 请求中建立，Site 负责收件去重、持久队列、MCP Events，目标 Dot 直接读取 qq_inbox、以 qq_reply 回复、按需 qq_history。云电脑仅运行持有流客户端，消费健康 NDJSON，不逐条取 QQ 正文、手工导入或为每条消息再附着电脑。已到真实待答消息先回复，健康检查、历史备份、版本检查和其他监控放在之后。
 
-云电脑可能在两次定时唤醒之间暂停，QQ listener 容易中断；状态库可能仍保留上次连接的 ready，因此空队列不代表没有用户消息。正常重启后，短期 RESUME 可能补收网关事件，但不能承诺所有离线消息都能找回。每次检查都同时核验 listener_running、握手和 possible_gap，异常先恢复并重新读取待处理消息。
+### 正常启动与固定看护页面
 
-检查顺序：
+先依 [Dot 安装指南](dot-install-guide.md) 在自己的 Dot 云电脑审查仓库 sites/qq-direct/ 的源码、构建/测试，注册并私有发布自己的 Site。固定看护页面只允许 owner 查看状态，不展示私聊、原始事件、QQ 绑定 ID、callback 和 secrets。Dot 在自己的云电脑打开该私有页面查看；浏览器仅打开页面并不构成真实持有连接。必须由真正消费 /hold 流的 src/hold_client.py 正常会话持有，每次请求最多720秒。使用自己的独立 relay-config.json（私有目录700、文件600）且先获准设置服务授权、relay key。具体路径换成该账户的真实已授权路径：
 
-```sh
-# 从项目根目录执行，沿用自己已有的 DOTQQ_PRIVATE_DIR 环境变量。
-python src/bridge.py status
-# 仅当 listener_running=false 时，在正常的独立命令会话启动：
-python -u src/bridge.py listen
-# 在另一正常命令会话等待握手后：
-python src/bridge.py status
-python src/bridge.py pending
-```
+    python -u src/hold_client.py watch --private-dir "$DOTQQ_PRIVATE_DIR"
+    python src/hold_client.py status --private-dir "$DOTQQ_PRIVATE_DIR"
 
-重新连接后确认 handshake.event 为 READY 或 RESUMED、handshake.at 为本次新握手时间，gateway 状态为 ready 且 listener_running=true。若不是新连接，则应查看真实存活进程及其当前状态；不要为刷新时间戳强制重启健康监听。若出现 possible_gap，记录可能漏收，不自动重发历史。可结合已验证的主人新消息确认真实收发；平时不发送无意义测试通知。
+每个 Dot 仅一个持有客户端；Site 端还要独立的租约互斥，不能把本机进程锁当跨实例网关锁。不要另启本地 bridge.py listen。
 
-## 边界
-每轮准点且可靠时，5分钟检查接5分钟监听理论上近似连续。实际可能延迟或回收，短暂断线 RESUME 能恢复部分历史，长时间睡眠不保证。不能承诺全天无缝或零额度消耗。
+### 每五分钟正常检查
 
-半小时实际13:10–13:40试验：同一活跃根线程期间 listener 观察为 ready，无观察到 gap；7条真实QQ首回复入队到接受中位17.62秒，最大39.94秒。此非独立冷启动测试，不代表所有时刻的可靠性。
+1. 若已经有待答消息或事件先到达，直接读 **qq_inbox**，立即回复；需要查资料就先发有内容的短确认，再继续处理。消息到达不等待下一轮检查。站点负责发送预留、API 结果、去重和归档，不让模型手工搬运消息。
+2. 用 hold_client.py status 看真实进程锁、经过核验的 PID、fresh_chunk（30秒内有效流片段）、状态和 ACK age。核对 Site 固定页面/实际 hold_status 显示的独立 lease、QQ READY/RESUMED 或当前握手、connected 及最近有效 QQ 心跳 ACK。旧 ready 文本、HTTP200、进程存在、近期流片段各自只说明各自的一层，组合起来才有当前活性证据。
+3. 若真实进程已退出且不是 operator_required，按正常独立命令会话启动唯一 hold 客户端；已在运行但临时断线，允许它按合理退避重连，等新租约及 QQ 握手和 ACK。不能重复启动持有者、强制重启健康连接或把站点 lease 长期写成常量。配置/鉴权被拒绝，修正后由操作者确认再 watch --after-config-fix，不每五分钟盲试。若平台回收或电脑暂停，有限流会断，下一轮恢复取决于任务实际唤醒；不绕过平台限制。
+4. 实际检查 qq_inbox 中未收到事件的待答消息：55 本身也是后备。已经回复/发送不确定/未核实的重放不得自动重发。恢复后的 RESUME 可能补收，按真实 QQ message ID 去重；新记录 qq_sent_at（原始QQ时间UTC毫秒/null）、received_at 与真实回复接受时间分别保存。v7 流 message_metadata 和本地观察时间仅对照同一事件，不形成另一条 QQ 连接；旧记录原时间未知不补猜。若发现缺口或状态不明确先隔离、核验、如实报告。
+5. 空队列不发无意义通知；其他到期检查可合并同一轮。私有归档只在答复后/空档分页 qq_archive_export（每页<=20）并通过 stdin 交 site_archive.py 自动合并，必要时 history_backup snapshot 并 verify；不逐条搬运，也不声明已配置定时备份。版本检查在空档、按已批准节奏调用 [update_check](update-check.md)，不阻塞第一条回复，不因发现有新提交就更新运行实例。
+6. 主人要求停止时，先暂停该事件任务和 55 自动恢复项，再用 stop 正常停止持有客户端，确认状态 running=false、Site lease 已释放/不再持有网关，保留历史。若仅测试完毕，回退到用户批准的原运行模式。
 
-迁移：先结束旧监听、SQLite backup、安全复制授权绑定及数据库，核对同一数据目录，不并排启动两个监听器。源码不包含生产数据库。
+## 旧版后备：本地唯一 WebSocket listener + SQLite
+
+仅适用于 Site 不可用或主人批准切回。两种模式同一机器人**绝不能并行登录**。先保证旧（或 Site）已退出且不会被 55 自动拉起，保存授权数据，核验同一机器人/绑定及两库真实 QQ message ID、已答/预留/不确定状态。通过 [正式迁移](sites-mcp-events.md#正式迁移先停旧网关再核对真实-id) 的 migration_ledger 与私有 Site 账本接口以 SHA256 of exact QQ message ID、状态及回执 hash 核对，Site 初始 paused，核验后 direct。两种数据库 ordinal 不相同；不能盲导入或仅凭内容相同自动去重。测试中出现疑似 333 重放，状态未知的旧条目隔离、不要再次回复；只有具体消息 ID、来源、发送记录验证后才决定处理。正常等待新输入。
+
+原模式使用已实现的统一收件接口：
+
+    python src/bridge.py receive --seconds 20
+    # 有真实待答消息时，直接提供自然回复内容（JSON数组）：
+    python src/bridge.py reply-parts <真实消息ordinal>
+
+receive 有待答消息时立即返回，无需另调 status/pending；没有消息时检查真实 listener 锁并短等（最多120秒可配、内置有限轮询）。reply-parts 自行事务预留、发送、保存结果和去重，不手工出入队。有复杂请求先短确认。每五分钟空闲/首次回复后核验：
+
+    python src/bridge.py status
+    # 仅当 listener_running=false 且已确认 Site 网关退出：
+    python -u src/bridge.py listen
+    # 等实际 READY / RESUMED，确认唯一 listener 再收件。
+
+失效说明：云电脑可能在相邻检查之间暂停，队列缓存 gateway.status=ready 仍可能存在。因此看真实锁、握手、possible_gap；RESUME 不保证离线消息全找回，缺口如实报告。原半小时活跃试验，7条入队至接受中位17.62秒，最大39.94秒；不是独立冷启动。
+
+## 实测与边界
+真实 Sites v6 444测试，Sites 实际入库至QQ API accepted为20.496秒（旧记录没有QQ原始发送时间）（任务启动5.066秒、启动至接受15.430秒）。旧333独立样本108.865秒（等待105.677秒、发送3.188秒），不同样本、不作统一倍率或保证。该路径不是只有 webhook HTTP200 或假 ACK，实际同一 Dot 收取消息并提交 QQ 文字；用户 QQ 客户端显示时间另计。一次成功不能证明长期并发、订阅续租、重置与所有账户可用；限制/故障先按项目说明处理，保留授权的 55，不绕过频率。当前只验收本人私聊；群聊须单独授权、另行验证。

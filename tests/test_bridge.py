@@ -2,7 +2,8 @@ import tempfile,unittest,sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'src'))
 from pathlib import Path
-from bridge import Inbox
+from bridge import Inbox,receive
+from unittest.mock import patch
 class QueueTest(unittest.TestCase):
  def test_replay_and_reply(self):
   with tempfile.TemporaryDirectory() as p:
@@ -28,6 +29,32 @@ class QueueTest(unittest.TestCase):
    b=q.reserve([i],'test2');q.finish(b,'uncertain')
    self.assertEqual(q.visible(True),[])
    q.clear_session('test');self.assertIsNone(q.get('seq'));self.assertTrue(q.get('gap')['possible_missing_messages'])
+ def test_receive_prioritizes_message_over_health_checks(self):
+  with tempfile.TemporaryDirectory() as p:
+   q=Inbox(Path(p)/'db','owner')
+   q.event({'t':'C2C_MESSAGE_CREATE','s':1,'d':{'id':'incoming','author':{'user_openid':'owner'},'content':'hello'}},'s')
+   with patch('bridge.listener_running',side_effect=AssertionError('health check blocked a live message')):
+    self.assertEqual(receive(q,seconds=0)['messages'][0]['content'],'hello')
+   o=q.visible(True)[0]['ordinal'];b=q.reserve([o],'reply');q.finish(b,'accepted','receipt')
+   with patch('bridge.listener_running',return_value=False):
+    self.assertEqual(receive(q,seconds=0)['listener_running'],False)
+   with patch('bridge.listener_running',return_value=True):
+    self.assertTrue(receive(q,seconds=0)['listener_running'])
+   q.db.close()
+ def test_original_qq_timestamp_and_dedup(self):
+  with tempfile.TemporaryDirectory() as p:
+   q=Inbox(Path(p)/'db','owner')
+   def event(mid,stamp):
+    return {'t':'C2C_MESSAGE_CREATE','d':{'id':mid,'author':{'user_openid':'owner'},'content':'same text','timestamp':stamp}}
+   self.assertTrue(q.event(event('one','2027-01-01T10:00:00.123+08:00'),None)[1])
+   self.assertFalse(q.event(event('one','2027-01-01T10:00:01+08:00'),None)[1])
+   self.assertTrue(q.event(event('two','invalid'),None)[1])
+   rows=q.visible(True)
+   self.assertEqual(len(rows),2)
+   self.assertEqual(rows[0]['qq_sent_at'],1798768800123)
+   self.assertIsNone(rows[1]['qq_sent_at'])
+   self.assertNotEqual(rows[0]['received'],rows[0]['qq_sent_at'])
+   q.db.close()
  def test_multipart_recovery(self):
   with tempfile.TemporaryDirectory() as p:
    f=Path(p)/'db';q=Inbox(f,'owner');q.event({'t':'C2C_MESSAGE_CREATE','s':1,'d':{'id':'1','author':{'user_openid':'owner'},'content':'hello'}},'s')

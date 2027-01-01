@@ -1,42 +1,87 @@
 # 让同一只 Dot 被事件唤醒：Sites 托管 MCP Events
 
-> 给负责部署的 Dot 看的操作手册。原有 DotQQBridge 的 55 接力保持正常。先用官方 Sites 建一个独立、仅所有者可访问的合成事件探针，验证事件真的拉起原来的 Dot。**不需要用户购买 VPS，也不需要旧 Tunnel。** QQ 正式迁移是下一阶段，不把探针当作已经接好的 QQ。(ฅ'ω'ฅ)
+## 正式私有 Sites 直连：v6 真实验收与 v7 加固
 
-## 1. 到底做到了哪一步？
+> 本手册描述正式 direct，并保留前期合成探针排错。**不需要自备 VPS、公网 IP 或旧 Tunnel。** 给自己的 Dot 执行；具体 QQ 后台与主人配合看 [完整安装指南](dot-install-guide.md)。
 
-原来 55 方案每五分钟检查一次 QQ 队列。QQ WebSocket 已及时收到消息，不代表闲置的 Dot 会立刻读取。旧 Secure MCP Tunnel 的工具曾能正常使用，但签名回调验证 POST 返回 403，未建立可用活动订阅，且该实验已停止。不要自动重启旧 Tunnel。
+截至 2027-01-01，owner-only Sites v6 已实现并实际验证本人 QQ 私聊：云电脑正常持有有限 HTTP streaming 请求，Site 在该请求中建立 QQ WebSocket，事务收件、D1队列、去重、MCP Events；同一 Dot 使用 qq_inbox / qq_reply / qq_history 直接读取和回复。云电脑只持有/消费健康流，不逐条附着、导入、搬运。固定看护页面只在自己的私有 Site 内显示健康状态；浏览器打开页面便于核验，但真正的有限流由配套 src/hold_client.py 消费。Site 和 Dot 云电脑不是同一运行环境。**双重监听已由主人确认：实时 MCP Events 与55定时任务双触发、同一 Site 持久队列和同一原子回复账本。** 两路可以同时发现同一条待答消息，但只能有一个原子发送预留成功；重复路径停止该条回覆及重复工作。按真实QQ message ID去重，不按timestamp、正文或不同库ordinal判定。底层只有一个 QQ WebSocket；Site 故障时原本地监听仅经停止旧网关和精确账本对账后回退。
 
-新路线：ChatGPT 官方 Sites 托管 HTTP Worker + D1 → Sites 自动创建私有 MCP 插件 → OpenAI 官方 MCP Events → 同一只 Dot。**用户的 Dot 云电脑与托管 Site 是两个独立的运行环境。** Site 有官方托管 HTTPS 入口和持久数据库；无需用户配置自己的公网 IP，也不因 Dot 云电脑暂停就必然停止。不要把云电脑的网络限制和 Site 的出站能力混为一谈。
+| 真实测试 | QQ消息至首条 QQ API accepted | 分段 |
+|---|---:|---|
+| Sites v6（444） | 20.496秒 | 任务启动5.066秒、启动至接受15.430秒 |
+| 旧333 | 108.865秒 | 等待105.677秒、发送3.188秒 |
 
-截至 2027-01-01 的真实验收：
+不同样本，非统一延迟或倍率保证；真实模型消费与 QQ API accepted 是证据，客户端显示/已读时间另计。旧333另有疑似重放条目，未经真实 ID/终态核验不重新回复，不能以文字相同判定。当前仅本人私聊验收；连续消息、限频、续租、长时间运行、跨云重置、群聊仍须分别验证。QQ 原始 timestamp 保存为 qq_sent_at（UTC epoch 毫秒或 null）；站点接收时间 received_at、实际首回复接受及云电脑观察时间分别测量，旧历史未保存原时间时保留 null/未知，不由入队时间逆推。v7 流仅包含 type=tick 健康片段与 message_metadata（run_id、event_id、received_at、qq_sent_at）供持有者记录观察时间，不带用户正文。这个对照是同一个 Site 的两个观测点，不是两条 QQ 会话。
 
-| 阶段 | 结果 |
+## 正式固定模板、身份与秘密
+
+1. 从官方仓库 sites/qq-direct/ 获得固定 Worker、迁移、构建/测试，src/hold_client.py 为配套客户端。每个 Dot 自己审查源代码（身份校验、配对、消息队列/发送预留、签名、lease、看护页面与日志），在隔离目录构建/测试，使用本版测试与实际 schema。不要复用作者运行站点、个人配置、密钥、URL、ID、绑定或部署档案。experiments/sites-events-probe/ 只是合成诊断，不是正式 QQ Worker。
+2. 创建自己的 **owner-only** Site，使用原生网站工具确认 Cloudflare HTTP+D1 与 mcp capability，源代码保存、构建、迁移和私有部署按官方流程。固定看护页为 owner-only 首页 /，只显示状态与说明，不展示私聊、帐号、回调信息或密钥；正式版禁用旧 /relay、/qq/callback、trial 与旧导入入口，避免照抄历史试验路线；Dot 在自己的云电脑打开。初始 mode=paused。真实核查站点访问保护及伪造身份 header 被剥离后，才设置 QQ_AUTH_TRUSTED=yes。新站仅通过 owner-private enrollment 加平台已验证的 expected principal 进行首次配对，成功锁为 locked；已有可信 owner 绑定核对后沿用。
+3. 使用实际模板字段和官方原生 environment/secret 配置；先获得主人明确授权 Site 使用同一机器人凭据与可信绑定。账号及密钥不回显或写公开 Git、前端、日志、普通命令参数。检查 redacted 配置、原生版本修订和实际部署。
+
+| 字段 | 安全用途 |
 |---|---|
-| 私有 Site 部署及关联原生 MCP 插件 | 成功 |
-| MCP 2.0 server/discover、tools/list、events/list | 请求真实抵达 Worker |
-| events/subscribe、events/unsubscribe | 实际抵达；早期参数格式不兼容，v3 修正 |
-| 签名回调验证 | 实际收到正确 challenge echo 并完成验证，HTTP 200，D1 建成活动订阅 |
-| 独立合成事件第一次 | 点击后平台接收，目标 Dot 启动任务并观察到匹配的随机事件 ID |
-| 十秒后第二次事件 | 回调 HTTP 200，未独立观察到第二次目标任务；不能算第二次独立唤醒，也不能断言丢失 |
-| 停止 | pause 合成事件任务并 unsubscribe |
-| 真实 QQ 入站、连续高频、断线恢复 | **没有由本探针验证，不等于 QQ 已迁移** |
+| QQ_APP_ID、QQ_BOT_SECRET | 自己的 Bot AppID、AppSecret；机器人秘密用 native secret |
+| QQ_OWNER_OPENID | 同一 Bot 可信、验证过的私聊 owner；私有，不猜或公开 |
+| QQ_EXPECTED_OWNER_PRINCIPAL | 平台真实确认的本站 owner principal，绝非自报 header 或 QQ 昵称 |
+| QQ_ENROLL | 新站首次配对 owner-private；核验成功马上 locked；原可信绑定保持 locked |
+| QQ_AUTH_TRUSTED | yes 仅在确认原生 owner-only 且伪造身份头被剥离后设置 |
+| PROBE_STATE_KEY | 本站独立随机32B标准Base64加密 key，native secret |
+| RELAY_HMAC_KEY | 本站独立随机32B标准Base64持有流共享 key，native secret，与本地 relay_key_b64 对应 |
+| HOLD_ALLOWED、HOLD_DIRECT_REPLY | 只有获准使用该正式功能才设 yes；仍须从 paused 安全迁移至 direct，不靠配置绕开锁 |
 
-一次实际成功样本，以人工点击为起点、隐去账号和事件标识：
+4. 连接自己 Site 的原生 MCP 插件，核对 qq_inbox、qq_reply、qq_history、hold_status、qq_mode_status、mode_set、qq_reconcile_export/apply 都确实可用（参数以本版发现的 schema 为准），正式事件 qq.sites.inbox。原生平台完成正常签名挑战与活动订阅，任务指令见 [automation-prompt](automation-prompt.md)；不要自己伪造 callback、whsec、event id。默认模式 paused，先核对账本后通过实际授权的 mode_set 到 direct。
+5. 在自己云电脑获准的私有目录 relay-config.json 配置 site_base、站点原生 service token、relay_key_b64，固定看护页面同时打开供本人核验；使用正式配套客户端，因为旧 /hold 签名已升级，不能混用旧客户端或为此放松校验。客户端持有720秒有限请求、消费 NDJSON，约25秒无有效进展/断流正常退避；配置拒绝先修正。真正控制连接的是流和 Site 的独立唯一 lease，不是网页加载或缓存 ready。
 
-| 事件 | 相对时刻 |
-|---|---:|
-| Site 浏览器点击 | 0.000 s |
-| 平台收到对应事件 | 0.214 s |
-| 目标 Dot 任务实际开始 | 6.537 s |
-| 目标任务调用匹配的 probe_observed | 17.029 s |
+       python -u src/hold_client.py watch --private-dir "$DOTQQ_PRIVATE_DIR"
+       python src/hold_client.py status --private-dir "$DOTQQ_PRIVATE_DIR"
 
-这是单次真实的事件触发与任务归属证据，不是 QQ 端到端首回复时延，不是模型的统一时延保证。回调 HTTP 200 ≠ 模型开始处理。已观察到任务配置有每小时最多 12 次迭代的限制；不同账户、任务可能不同，连续消息是否合并、排队、限频需以实际测试为准。不能靠多建任务交错、占用常驻模型等方式绕过限制。
+   每五分钟 [55](operations-55.md) 核验真实锁/PID/近期有效流，以及 Site 独立 lease、QQ 握手/ACK/connected；有真实待答先回，再检查。云电脑暂停、平台回收仍可能中断。不能把普通事件合成回调状态等同于 QQ 已连，不能绕过平台频率或生命周期（本次实际任务配置最大12次/小时，别的账户实查）。
 
+## 正式迁移：先停旧网关，再核对真实 ID
+
+同一个机器人不能并行打开旧本地 WebSocket 与 Site QQ 网关。已有旧运行先暂停相应恢复项、正常停止旧 listener、确认真实锁释放；留可信绑定及一致私有备份。以本地 src/migration_ledger.py 导出 SHA256(真实 QQ message ID 的 UTF8 bytes)、状态与回执 hash，仅保存授权私有位置，不含正文或实际 ID，目的文件不能已存在：
+
+    python src/migration_ledger.py export --private-dir "$DOTQQ_PRIVATE_DIR" --file /实际授权私有路径/legacy-ledger.json
+
+保持 Site mode paused，通过实际 qq_reconcile_apply / qq_reconcile_export 核对双方账本、冲突与终态，禁止靠消息文字、ordinal 或推测替代真实 ID。疑似重放/不明结果隔离，accepted 不退级；reserved、uncertain、rejected 不能自动重发。实际工具参数按当前 schema，不能手工猜字段。核验同一机器人、绑定和唯一租约后经授权 mode_set direct，qq_mode_status 验证。回退先 mode_set paused、暂停正式事件/恢复项、结束 hold、确认 Site lease 释放，导出 Site 真实账本，使用本地 apply 离线核对（旧 listener 停止）：
+
+    python src/migration_ledger.py apply --private-dir "$DOTQQ_PRIVATE_DIR" --file /实际授权私有路径/site-ledger.json
+
+账本不是完整历史迁移，hash 仍是私有身份关联资料，不得公开。D1 持久记录与全部跨重置恢复不同；Site、任务、绑定、加密 key、服务访问、持有客户端各自确认，不重新建机器人的空白配置覆盖可信记录。用户发新测试消息时真实核对 QQ ID、原始 timestamp（未知就未知）、接收、平台事件、任务启动、工具读取及 API accepted，用户确认客户端真正显示。不将合成或回执测试当实际回复。
+
+## 私有历史、归档、原始时间与版本检查（非回复热路径）
+
+- 当前归档接口 qq_archive_export(cursor, limit<=20) 分页提供该 owner 的私有历史。首条回复完成、空闲时按实际游标逐页读取，程序自行通过 **stdin JSON** 交给本地 src/site_archive.py 合并；不手工让模型逐条整理，不公开日志中显示正文或标识。只有主人允许的私有目录才可保存。v7 使用 qq_sent_at 毫秒或 null；received_at/回复接受时间分别保存，历史缺原始 timestamp 不填假值。
+- 使用当前返回的真实 JSON，交给配套本地脚本：
+
+      python src/site_archive.py --private-dir "$DOTQQ_PRIVATE_DIR"    # JSON 从 stdin 输入，不在聊天/普通 shell 参数中粘正文
+      python src/history_backup.py snapshot "$DOTQQ_PRIVATE_DIR" /实际授权私有目标
+      python src/history_backup.py verify "$DOTQQ_PRIVATE_DIR" /实际授权私有目标
+
+  history_backup snapshot 支持旧历史库及新 tombstone。核对 snapshot/verify 的实际输出，不把 demo 测试或一次 snapshot 当永远持久；不含私有 Site URL/credentials，真实历史仍是私有数据，只在已授权持久存储保留。D1 归档与本地备份工具存在，不等于每只 Dot 已经配置定时归档或完整云重置成功。
+- 已验证只读版本检查 python src/update_check.py（本次 HEAD 2093653...，公开 main 为 up_to_date，dirty=true，无覆盖）；新的 checkout/远端/部署版本仍要实际核对。依 [版本更新](update-check.md) 安全检查、先离线测试后获准更新，不令更新阻塞首条回复。
+- 最终公开模板候选的 Python 仓库24项测试、正式 Sites 模板23项测试通过（安全开发工作区另有32项含历史试验回归）；这与正式真实 QQ、边界四请求401等现场证据分开记录，不据此宣称所有账户、流长期续航或群聊都已验收。
+
+## 1. 前期独立合成事件试验（历史与诊断证据）
+
+旧 Secure MCP Tunnel 工具曾正常使用，签名回调403，验证未完成；实验已停止。Site 合成验证依次实际通过 discovery/events/list、修正 MCP2.0 metadata 后 subscribe/challenge、D1 活动订阅；按钮点击到平台收到0.214秒，任务启动6.537秒，匹配 probe_observed 17.029秒。第二个连续事件只见200、无独立观察，随后 pause+unsubscribe。这不是 QQ 消息延迟，HTTP200 还是不等于模型启动。下面是合成 probe 的独立排错流程，正式安装已能用固定直连模板，遇到资格疑难才复测。
 ## 2. 先正确理解权限与工具
+
+给用户现场安装时，配合 [Dot 与主人配合安装指南](dot-install-guide.md) 使用。
 
 1. 阅读 [项目工作规范](../AGENTS.md)、[55 接力](operations-55.md)、[云电脑恢复](cloud-recovery.md) 和本手册。核验已有 QQ listener、绑定和 55 后备仍健康；不用重复配对，不要为测试关掉真实监听。
 2. 打开当前可用的 Sites 技能并获取 get_capabilities。本次账户返回 Cloudflare Worker HTTP、D1；别因为上次工具少或云电脑没有公网 IP 就武断说不支持。不同账号、工作区权限、平台能力不一定相同，必须实查。若当前无正常 Sites、MCP/plugin Events 授权，说明具体卡在哪，不要擅自替用户改账号权限。
 3. 按 [OpenAI MCP Events](https://developers.openai.com/plugins/build/mcp-events)、[用 Sites 托管插件](https://help.openai.com/en/articles/20001547-hosting-a-plugin-with-chatgpt-sites)、[创建和使用 Sites](https://help.openai.com/en/articles/20001339-creating-and-using-chatgpt-sites) 的现行官方流程，分别核验 Sites 发布、插件创建/安装/连接、云端事件任务资格。需用户操作就及时说明；不得用公网开放、旧 Tunnel 或第三方账号中转绕开限制。
+### 遇到授权提示或“不允许使用”时
+
+负责安装的 Dot 不要立刻拒绝，也不要把工具未授权、账户资格限制与网络故障混在一起。先查当前 Sites、插件、事件订阅、站点分享和运行时 Secret 的实际能力；若缺少**用户可以授予的**权限，直接在与用户的私聊说明缺哪一项、做什么、涉及哪些数据和范围，发出本次具体授权请求，等用户批准再继续。例如：
+
+- 私有 Sites 发布、安装/连接自己的 MCP 插件，以及创建短期事件测试任务：使用官方流程请求用户的适用授权。
+- 正式新版真实 QQ 接入使用此私有 Site 的 QQ WebSocket + 正常有限 hold 流，不公开 Site 或 MCP；任何未来新公开入口须另行授权及验收。
+- 现有机器人 AppID/AppSecret 写入独立站点的 Secret 前，明确询问是否允许该用途。密钥不加到源码、README、前端、日志或公开页面，聊天材料不进入测试包。
+- 用户批准后，在允许的工具能力范围内接着部署；对平台明确禁止、账号尚无资格或无法授权的能力，如实说明并保留 55，不绕过频率、认证或网络限制。
+
 4. 复制仓库 experiments/sites-events-probe 到新隔离目录。不读生产队列、不读取 QQ 私聊、AppID/AppSecret、旧 Tunnel 凭据。探针模板不含任何真实 Site ID、个人 URL、回调地址和密钥。每个人都建立自己的私有站点。
 
 **使用者可以直接给自己的 Dot 这句话：**
@@ -116,17 +161,16 @@ Site Worker 仅处理由 Sites 认证的 oai-authenticated-user-id，并据此�
 
 实测 v1–v5 说明，不要一开始因没有 raw TCP 就武断拒绝，也不要猜平台限制代替真实测试。另一个极端也不对：一次合成成功不等于稳定服务、更不等于 QQ 迁移完成。
 
-## 7. 真正 QQ 如何接入？（后续待验证，不是现成功能）
+## 7. 不复用旧公开 QQ Webhook
 
-当前 owner-only Site 私有 MCP 探针不是腾讯公开 HTTP callback。QQ 真实入口必须单独验证账户资格、官方回调方式和安全边界。原云电脑 listener 可能暂停；如果仍依赖它转发，不能彻底解决无人值守收件。后续至少需要：
-
-- 根据 QQ 官方平台支持的事件类型，设计单独的最小公开 receiver，验证真实 QQ 官方签名、一次性挑战、机器人身份、收件类型与已配对 owner，拒绝未知来源、重放、其它用户和未经许可的群聊。公开 receiver ≠ MCP 或管理接口公开。**不能为了 QQ 到达把 owner-only MCP Site 整个改为公开。**
-- 公开入口仅验证与幂等写入 durable queue，事务预留/去重后才发布最小事件；只传不透明队列 id 等必要信息，不含 QQ 正文、OpenID、附件 URL、AppSecret。完整消息/发送操作仅限已配对主人的私有 MCP/正常授权处理。实际隔离与信任验证必须另做；当前探针没有这个 ingress、数据桥接或 QQ 发送实现。
-- 55 与事件并行过渡应共用实际队列处理唯一回复预留机制，同一消息不因两个触发来源发两次；不因回执不明自动补发。核对 QQ 实际入队、事件订阅/任务归属、Dot 首句自然回复、QQ API接受与客户端显示分别成功。保持原 listener 的唯一性、缓存 ready 不是实际活性、绑定和备份规则。
-- 多用户资格、突发/合并、短期12次迭代限制、失效续租/掉线/恢复、QQ真实收件与去重必须测试后再决定切换。没有证据前保留 55。当前结论只给无需自备服务器的官方 Site 路线真实合成可行性；正式 QQ 不保证全员支持。
+独立公开 receiver 试验时 QQ 后台两次保存回调失败，对应 Worker 没有请求记录；原因未证实，不强行继续。这不是 v6 依赖，不改公开私有 Site、不给 QQ 后台填私有 MCP 地址。已实际在 Sites 两次短连接收到 HTTP101/HELLO，其后在正式有限 hold 请求下完成本人 QQ 收件、事件唤醒和实际 API accepted。短连/单条成功未证明全天稳定；当前通过有限流、独立 lease 与55后备正常恢复。未来若另做公开 ingress，需独立严格官方签名验证、幂等耐重放、本人过滤、durable queue 和 owner-only MCP 的隔离，并请求独立授权；不把试验 public receiver 当正式生产。
 
 ## 8. 结束与回退
 
 完成测试或存在明确阻塞就暂停/停止目标 Dot **本次合成事件任务**，走原生取消订阅，观察 events/unsubscribe 真正到达、D1 state=stopped 且已清理加密材料。Site 本地按「停止本探针订阅」也要拒绝后续 ping；已经进行的请求不可撤回。只保存匿名合成状态/时间；没有需要发送到 QQ 的内容。
 
 真正 QQ 继续沿用 [55 接力](operations-55.md)。核验唯一 listener_running、真实 READY/RESUMED、possible_gap，再正常取 pending。不要重启健康 listener、不重复配对、不自动重发历史。要删除本次 Site/插件/数据另循原生删除流程和授权，不擅自删用户服务。禁止把个人 Site ID、私有 URL、真实 callback 信息、任务编号、真正日志、配置密钥放入公开仓库或共享交付包。
+
+
+### 正式 v7 连续验收
+真实私聊五条均被 QQ API 接受，官方原始 timestamp 至接受分别 22.776、20.198、21.525、27.224、18.317 秒；同一 Site event 至云电脑 observation 0.243–0.251 秒。主人确认体验改善。详细阶段数据见 [验证记录](verification.md)。这不是独立的双QQ连接或一般性秒回保证。

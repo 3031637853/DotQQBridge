@@ -1,0 +1,5 @@
+{
+  "site_base": "https://your-private-site.chatgpt.site",
+  "site_service_token": "REPLACE_WITH_YOUR_PRIVATE_SITE_SERVICE_TOKEN",
+  "relay_key_b64": "REPLACE_WITH_YOUR_RANDOM_32_BYTE_BASE64_KEY"
+}

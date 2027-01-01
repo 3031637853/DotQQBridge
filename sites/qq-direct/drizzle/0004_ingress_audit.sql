@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS qq_ingress_audit (category TEXT PRIMARY KEY NOT NULL, attempts INTEGER NOT NULL, last_at INTEGER NOT NULL);

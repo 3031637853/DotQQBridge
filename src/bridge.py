@@ -1,11 +1,23 @@
 """Private QQ inbox for the paired owner only. No model/API clone."""
-import argparse,asyncio,fcntl,json,os,random,sqlite3,sys,time,urllib.request,urllib.error,urllib.parse
+import argparse,asyncio,fcntl,hashlib,json,os,random,sqlite3,sys,time,urllib.request,urllib.error,urllib.parse
+from datetime import datetime
 from pathlib import Path
 import websockets
 from attachments import normalize
 ROOT=Path(__file__).resolve().parent.parent
 PRIVATE=Path(os.environ.get('DOTQQ_PRIVATE_DIR',str(ROOT/'.private'))).expanduser().resolve()
 os.umask(0o077)
+
+def qq_sent_at(value):
+    # Official QQ C2C timestamp, not local reception time. Never infer if absent.
+    if not isinstance(value,str) or len(value)>64:
+        return None
+    try:
+        stamp=datetime.fromisoformat(value.replace('Z','+00:00'))
+        if stamp.tzinfo is None:return None
+        n=stamp.timestamp()
+        return round(n*1000) if 0<=n<=4102444800 else None
+    except (ValueError,OverflowError,OSError):return None
 
 class Inbox:
     def __init__(self,path,owner):
@@ -18,14 +30,24 @@ class Inbox:
         CREATE TABLE IF NOT EXISTS messages(
          ordinal INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT UNIQUE NOT NULL,
          source TEXT NOT NULL, content TEXT NOT NULL, attachment_count INTEGER NOT NULL DEFAULT 0,
-         received REAL NOT NULL, status TEXT NOT NULL, reply_to TEXT, receipt TEXT);
+         received REAL NOT NULL, status TEXT NOT NULL, reply_to TEXT, receipt TEXT, qq_sent_at REAL);
         CREATE TABLE IF NOT EXISTS attachments(ordinal INTEGER NOT NULL,part INTEGER NOT NULL,url TEXT NOT NULL,content_type TEXT NOT NULL,size INTEGER,PRIMARY KEY(ordinal,part));
         CREATE TABLE IF NOT EXISTS gateway(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS site_tombstones(message_hash TEXT PRIMARY KEY,state TEXT NOT NULL,receipt_sha256 TEXT);
         CREATE TABLE IF NOT EXISTS outbox(id TEXT PRIMARY KEY, ordinals TEXT NOT NULL,
          content TEXT NOT NULL, status TEXT NOT NULL, created REAL NOT NULL, receipt TEXT);
         CREATE TABLE IF NOT EXISTS outbox_parts(batch_id TEXT NOT NULL, n INTEGER NOT NULL,
          content TEXT NOT NULL, status TEXT NOT NULL, receipt TEXT, PRIMARY KEY(batch_id,n));
         """)
+        # Upgrade existing databases atomically; old rows have unknown QQ time.
+        self.db.execute('BEGIN IMMEDIATE')
+        try:
+            if 'qq_sent_at' not in [r[1] for r in self.db.execute('PRAGMA table_info(messages)')]:
+                self.db.execute('ALTER TABLE messages ADD COLUMN qq_sent_at REAL')
+            self.db.commit()
+        except Exception:
+            self.db.rollback()
+            raise
     def get(self,key,default=None):
         r=self.db.execute('SELECT value FROM gateway WHERE key=?',(key,)).fetchone()
         return json.loads(r[0]) if r else default
@@ -56,9 +78,12 @@ class Inbox:
                     if not isinstance(content,str):content=''
                     count=len(attachments) if isinstance(attachments,list) else 0
                     if content or count:
+                        mh=hashlib.sha256(mid.encode('utf-8')).hexdigest()
+                        tomb=self.db.execute('SELECT state FROM site_tombstones WHERE message_hash=?',(mh,)).fetchone()
+                        initial={'accepted':'answered','reserved':'uncertain','uncertain':'uncertain','rejected':'failed'}.get(tomb[0],'pending') if tomb else 'pending'
                         inserted=self.db.execute(
-                         "INSERT OR IGNORE INTO messages(id,source,content,attachment_count,received,status) VALUES(?,?,?,?,?,'pending')",
-                         (mid,'owner',content,count,time.time())).rowcount==1
+                         "INSERT OR IGNORE INTO messages(id,source,content,attachment_count,received,status,qq_sent_at) VALUES(?,?,?,?,?,?,?)",
+                         (mid,'owner',content,count,time.time(),initial,qq_sent_at(d.get('timestamp')))).rowcount==1
                         if count:
                             ordinal=self.db.execute("SELECT ordinal FROM messages WHERE id=? AND source='owner'",(mid,)).fetchone()[0]
                             for index,item in enumerate(attachments,1):
@@ -70,7 +95,7 @@ class Inbox:
             self.set('session',None);self.set('seq',None)
             self.set('gap',{'at':time.time(),'reason':reason,'possible_missing_messages':True})
     def visible(self,pending=False,limit=50):
-        sql='SELECT ordinal,source,content,attachment_count,received,status FROM messages'
+        sql='SELECT ordinal,source,content,attachment_count,received,status,qq_sent_at FROM messages'
         if pending:sql+=" WHERE source='owner' AND status='pending' ORDER BY ordinal LIMIT ?"
         else:sql+=" ORDER BY ordinal DESC LIMIT ?"
         rows=[dict(r) for r in self.db.execute(sql,(limit,))]
@@ -235,8 +260,29 @@ def reply_parts(inbox,ordinals,parts,notify=False):
         if n+1<len(parts):time.sleep(.7)
     print(json.dumps({'parts':results}))
 
+def listener_running():
+    with open(PRIVATE/'listener.lock','a') as lock:
+        try:
+            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            return False
+        except BlockingIOError:
+            return True
+
+def receive(inbox,limit=50,seconds=0):
+    """Agent-facing read: pending first, health only when there is no message."""
+    end=time.monotonic()+min(120,max(0,seconds))
+    while True:
+        rows=inbox.visible(True,min(100,max(1,limit)))
+        if rows:
+            return {'messages':rows}
+        if not listener_running():
+            return {'messages':[],'listener_running':False,'handshake':inbox.get('handshake')}
+        if time.monotonic()>=end:
+            return {'messages':[],'listener_running':True,'gateway':inbox.get('state')}
+        time.sleep(.25)
+
 def main():
-    a=argparse.ArgumentParser();a.add_argument('command',choices=['listen','status','pending','history','reply','reply-parts','notify-parts','wait']);a.add_argument('ordinals',nargs='*',type=int);a.add_argument('--limit',type=int,default=50);a.add_argument('--seconds',type=float,default=20);args=a.parse_args()
+    a=argparse.ArgumentParser();a.add_argument('command',choices=['listen','status','pending','history','reply','reply-parts','notify-parts','wait','receive']);a.add_argument('ordinals',nargs='*',type=int);a.add_argument('--limit',type=int,default=50);a.add_argument('--seconds',type=float,default=20);args=a.parse_args()
     db=Inbox(PRIVATE/'inbox.sqlite3',binding())
     if args.command=='listen':
         with open(PRIVATE/'listener.lock','a') as lock:
@@ -246,11 +292,10 @@ def main():
             asyncio.run(listen(db))
     elif args.command=='status':
         status=db.status()
-        with open(PRIVATE/'listener.lock','a') as lock:
-            try:
-                fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB);status['listener_running']=False
-            except BlockingIOError:status['listener_running']=True
+        status['listener_running']=listener_running()
         print(json.dumps(status,ensure_ascii=False))
+    elif args.command=='receive':
+        print(json.dumps(receive(db,args.limit,args.seconds),ensure_ascii=False))
     elif args.command=='wait':
         end=time.monotonic()+min(120,max(0,args.seconds))
         while True:
